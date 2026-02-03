@@ -1,51 +1,31 @@
 from fastapi import FastAPI
-from pydantic import BaseModel
 import joblib
 import numpy as np
 
-app = FastAPI(title="Malicious URL ML Service")
+app = FastAPI()
 
-# Load model once at startup
 model = joblib.load("url_rf_model.pkl")
 
-
-# -------- Feature extractor (VERY IMPORTANT) --------
-# This MUST be same logic you used during training
 def extract_features(url: str):
-    return [
+    return np.array([
         len(url),
         url.count('.'),
+        url.count('/'),
         url.count('-'),
         url.count('@'),
         url.count('?'),
-        url.count('%'),
         url.count('='),
         url.count('http'),
         url.count('https'),
         url.count('www'),
-        url.count('/'),
-        url.count('//'),
-        sum(c.isdigit() for c in url),
-    ]
-
-
-class UrlRequest(BaseModel):
-    url: str
-
+    ]).reshape(1, -1)
 
 @app.get("/")
 def home():
-    return {"status": "ML URL Detection Service Running"}
+    return {"status": "running"}
 
-
-@app.post("/predict")
-def predict(req: UrlRequest):
-    features = extract_features(req.url)
-    arr = np.array(features).reshape(1, -1)
-
-    prediction = model.predict(arr)[0]
-
-    return {
-        "url": req.url,
-        "prediction": "Malicious" if prediction == 1 else "Safe"
-    }
+@app.get("/predict")
+def predict(url: str):
+    features = extract_features(url)
+    pred = model.predict(features)[0]
+    return {"prediction": int(pred)}
